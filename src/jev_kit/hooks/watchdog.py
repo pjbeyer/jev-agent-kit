@@ -37,6 +37,7 @@ def run_child(
     *,
     timeout_s: float,
     python_exe: str | None = None,
+    child_env: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Run one decision request through `python -m jev_kit.cli` and return its JSON response.
 
@@ -50,13 +51,17 @@ def run_child(
     checkout's `src/`) is passed as `PYTHONPATH` so the child resolves the same source tree
     the parent is running, which also keeps the child's fingerprint bound to the code the
     parent loaded. An explicit `python_exe` (tests) or an inherited environment wins over
-    nothing: a previously-set `PYTHONPATH` is prepended, not replaced.
+    nothing: a previously-set `PYTHONPATH` is prepended, not replaced. When `child_env`
+    is supplied, it replaces the inherited environment before adding the package path.
     """
     package_parent = str(Path(__file__).resolve().parents[2])
-    env = dict(os.environ)
+    env = dict(os.environ if child_env is None else child_env)
     existing = env.get("PYTHONPATH")
     env["PYTHONPATH"] = f"{package_parent}{os.pathsep}{existing}" if existing else package_parent
-    argv = [python_exe or sys.executable, "-m", "jev_kit.cli"]
+    # A scoped worker must load from the bound package path, not the current directory
+    # or a site hook installed in the Python user directory.
+    python_flags = ["-P", "-s"] if child_env is not None else []
+    argv = [python_exe or sys.executable, *python_flags, "-m", "jev_kit.cli"]
     payload = json.dumps(request).encode("utf-8")
     proc = None
     try:

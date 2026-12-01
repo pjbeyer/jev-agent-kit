@@ -20,6 +20,7 @@ import time
 from jev_kit.errors import FailReason, ValidationError
 
 _MAX_KEY_OUTPUT = 8192
+HERMES_SCOPED_API_KEY_ENV = "JEV_KIT_HERMES_SCOPED_API_KEY"
 
 
 def _run_key_command(spec: str, timeout: float) -> str:
@@ -37,8 +38,14 @@ def _run_key_command(spec: str, timeout: float) -> str:
     end = time.monotonic() + budget
     proc = None
     try:
+        # Scoped Hermes workers have no API-key command; the remaining key command is for
+        # egress pseudonymization. It must not inherit the TypeSafe bearer from the worker.
+        env = None
+        if os.environ.get(HERMES_SCOPED_API_KEY_ENV) == "1":
+            env = {k: v for k, v in os.environ.items() if k.upper() != "TYPESAFE_API_KEY"}
         proc = subprocess.Popen(  # shell=False by construction; argv is a validated list
             argv,
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,  # discard stderr so it cannot leak
             shell=False,
@@ -114,7 +121,10 @@ def resolve_secret(direct_env: str, command_env: str, *, timeout: float) -> str 
 
 
 def resolve_api_key(*, timeout: float) -> str | None:
-    return resolve_secret("TYPESAFE_API_KEY", "TYPESAFE_API_KEY_COMMAND", timeout=timeout)
+    api, command = "TYPESAFE_API_KEY", "TYPESAFE_API_KEY_COMMAND"
+    if os.environ.get(HERMES_SCOPED_API_KEY_ENV) == "1" and command in os.environ:
+        raise ValidationError(FailReason.CONFIG, "scoped_api_key_command_not_allowed")
+    return resolve_secret(api, command, timeout=timeout)
 
 
 def resolve_hmac_key(*, timeout: float) -> bytes | None:

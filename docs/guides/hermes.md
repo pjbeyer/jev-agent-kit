@@ -57,6 +57,38 @@ The plugin reads its settings from the environment when Hermes loads it:
 | `JEV_KIT_HOOK_QUESTION_SET_PATH` | Absolute path to `skills/jev-runtime/questions/tool-call-gate.json` |
 | `JEV_KIT_SIDELOG_PATH` | Optional. Path to a local JSONL side-log of judged commands (see below); unset, empty, or `off` disables it |
 
+### Profile-scoped TypeSafe credentials (opt-in)
+
+Set `JEV_KIT_HERMES_SCOPED_API_KEY=1` in the gateway startup environment only if
+Hermes binds a local turn to the hook's session and provides `TYPESAFE_API_KEY`
+from that profile's already-resolved external secret-source snapshot. A `.env`
+entry alone or a source that exports the key process-wide does not qualify.
+Leave the opt-in off on standalone gateway paths that do not bind a turn scope.
+Do not add the key to shell or tool passthrough. The switch applies to every turn
+handled by the registered plugin. Remove the legacy API-key command when
+switching. A missing or mismatched turn, credential, or endpoint selection
+returns `config` without starting the worker or invoking a resolver.
+
+Set a nonblank `JEV_KIT_BASE_URL` in each qualifying profile's scope. To choose
+the built-in direct endpoint explicitly, use `https://api.typesafe.ai`. For a
+custom gateway, keep its approved base URL and set `JEV_KIT_ENDPOINT_ALLOWLIST`
+in the same scope. The worker applies the usual HTTPS and host checks. It does
+not inherit endpoint policy, attestation, registry, receipt, or other engine
+settings from the gateway environment. Preserve those settings in the scope
+before switching, including the intended receipt directory.
+
+The worker receives the resolved key, not the legacy command or a 1Password
+bootstrap token. The HMAC key pseudonymizes identifiers before egress; it does
+not sign receipts. An existing HMAC command does not inherit the TypeSafe key
+and must be safe for unattended use on its own. This is environment scoping,
+not isolation from trusted gateway code or a compromised worker. With the
+opt-in unset, existing Hermes and CLI credential loading is unchanged.
+
+Before deployment, re-key the gate calibration for the changed hook source. Use
+an approved, bounded check through the owning gateway with the desktop vault
+locked; require a real JEV result, a receipt, and no desktop authorization prompt.
+Do not treat a shell probe or an offline test as gateway evidence.
+
 ### The decision side-log (opt-in)
 
 Receipts deliberately carry no command text, so a shadow corpus cannot be

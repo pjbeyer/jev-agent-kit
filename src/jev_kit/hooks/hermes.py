@@ -33,7 +33,10 @@ parsed fails closed to ask in enforce and allow in shadow, and this shim never r
 
 from __future__ import annotations
 
+import contextvars
 import os
+import re
+from importlib import import_module
 from typing import Any, Protocol
 
 from jev_kit.hooks.core import (
@@ -49,6 +52,7 @@ from jev_kit.hooks.core import (
     producer_id,
     question_set_path_from_env,
 )
+from jev_kit.secrets import HERMES_SCOPED_API_KEY_ENV
 from jev_kit.types import Mode
 
 _MODE_ENV_VAR = "JEV_KIT_HOOK_MODE"
@@ -213,8 +217,7 @@ def _execute_code_pseudo_command(args_map: dict[str, Any]) -> str:
     """
     from jev_kit import hermes_tools
     from jev_kit.code_payload import analyze_code_payload
-    from jev_kit.command_properties import _has_hazard_fact
-    from jev_kit.command_properties import extract_command_properties
+    from jev_kit.command_properties import _has_hazard_fact, extract_command_properties
 
     head = hermes_tools.PREFIX + "execute_code"
     code = args_map.get("code")
@@ -576,6 +579,73 @@ def pre_tool_call(
     return _block(result.reason)
 
 
+# Only operational variables needed to start Python, locate files and validate TLS.
+# In particular, do not inherit Python startup overrides, proxy credentials or OP_*.
+_SCOPED_RUNTIME_ENV = frozenset({
+    "PATH", "HOME", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT", "USERPROFILE", "LOCALAPPDATA",
+    "XDG_STATE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR",
+})
+_SCOPED_JEV_ENV = frozenset({
+    "JEV_KIT_ATTESTATION", "JEV_KIT_BASE_URL", "JEV_KIT_ENDPOINT_ALLOWLIST",
+    "JEV_KIT_HMAC_KEY", "JEV_KIT_HMAC_KEY_COMMAND", "JEV_KIT_PUBLIC_NAMES",
+    "JEV_KIT_RECEIPTS_DIR", "JEV_KIT_REGISTRY", "JEV_KIT_SOURCE_ALLOWLIST",
+})
+
+
+# RFC 6750 bearer syntax, not a provider-specific key format (gateways mint their own).
+_BEARER_TOKEN = re.compile(r"[A-Za-z0-9._~+/\-]+=*")
+
+
+def _run_with_scoped_key(request: dict[str, Any], session_id: object) -> dict[str, Any]:
+    from jev_kit.hooks.watchdog import run_child
+
+    api, command = "TYPESAFE_API_KEY", "TYPESAFE_API_KEY_COMMAND"
+    config_error: dict[str, Any] = {
+        "schema_version": 1, "status": "error", "reason": "config", "records": [],
+    }
+    try:
+        # Read Hermes' atomic state, not a standalone secret mapping. The hook's
+        # session ID corresponds to TurnScope.session; its turn_id is an agent-run ID.
+        runtime = import_module("hermes_scope")
+        state = runtime.current_state()
+        turn, bound = state.scope, state.secrets
+        if not isinstance(turn, runtime.TurnScope) or turn.session != session_id or bound is None:
+            return config_error
+        home = turn.home()
+        if home is None:
+            return config_error
+        homes = import_module("hermes_constants")
+        secret_home = bound.profile_home or homes.get_routing_process_hermes_home()
+        if homes.hermes_home_key(home) != homes.hermes_home_key(secret_home):
+            return config_error
+        scope = bound.mapping
+        if api in os.environ or command in scope:
+            return config_error
+        key = scope.get(api)
+        base_url = scope.get("JEV_KIT_BASE_URL")
+        if (
+            not isinstance(key, str)
+            or not _BEARER_TOKEN.fullmatch(key)
+            or not isinstance(base_url, str)
+            or not base_url.strip()
+        ):
+            return config_error
+        # This accessor reads a per-profile in-memory snapshot only. Do not hydrate
+        # sources or guess key formats: a scope override is not proof of resolution.
+        sources = import_module("hermes_cli.env_loader").get_secret_source_values(home)
+        if sources.get(api) != key:
+            return config_error
+        env = {name: os.environ[name] for name in _SCOPED_RUNTIME_ENV if name in os.environ}
+        env.update({name: scope[name] for name in _SCOPED_JEV_ENV if name in scope})
+        env[api] = key
+        env[HERMES_SCOPED_API_KEY_ENV] = "1"
+    except Exception:
+        # The host's scope implementation may fail. Do not surface its diagnostic or
+        # try a second credential source.
+        return config_error
+    return run_child(request, timeout_s=max(0.1, DEFAULT_SELF_DEADLINE_S - 0.5), child_env=env)
+
+
 def register(
     ctx: HermesContext,
     *,
@@ -589,19 +659,32 @@ def register(
     arguments or the environment, then wires a closure over `ctx` so the registered callback
     matches Hermes' calling convention (the event only; `ctx` is captured, not re-passed).
     Accepts either a single event argument or Hermes' keyword form
-    (`tool_name=...`, `args=...`, `task_id=...`) since the exact calling convention is not
-    pinned by a verified schema.
+    (`tool_name=...`, `args=...`, `task_id=...`, `session_id=...`). When
+    `JEV_KIT_HERMES_SCOPED_API_KEY=1`, the default runner requires the event's
+    session ID and its active Hermes turn scope, and never runs an API-key command.
     """
     resolved_mode, resolved_path = _resolve(mode, question_set_path)
+    scoped_key = os.environ.get(HERMES_SCOPED_API_KEY_ENV) == "1"
 
     def _on_pre_tool_call(tool_call: Any = None, **kwargs: Any) -> dict[str, str] | None:
         event = tool_call if tool_call is not None else kwargs
+        active_runner = runner
+        if active_runner is None and scoped_key:
+            # The core runs judgment in a worker thread. Preserve this turn's Hermes
+            # scope, not whichever profile was active when the plugin registered.
+            context = contextvars.copy_context()
+            session_id = event.get("session_id") if isinstance(event, dict) else None
+
+            def scoped_runner(request: dict[str, Any]) -> dict[str, Any]:
+                return context.run(_run_with_scoped_key, request, session_id)
+
+            active_runner = scoped_runner
         return pre_tool_call(
             ctx,
             event,
             mode=resolved_mode,
             question_set_path=resolved_path,
-            runner=runner,
+            runner=active_runner,
         )
 
     ctx.register_hook("pre_tool_call", _on_pre_tool_call)

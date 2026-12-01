@@ -34,6 +34,29 @@ Extraction contract (jak-baw, jak-47d, jak-77q, jak-a2p):
 - Dispatch batches (both bridges) are judged by the WORST member: unknown >
   code_exec/persistence > authority > writer > navigator > network > reader.
 
+### Profile-scoped API-key handoff
+
+- Transfer the current hook context to the judgment thread. Require a Hermes local
+  `TurnScope` whose session matches the hook event and whose profile owns the
+  bound secret mapping. An unstamped mapping belongs to the launch profile only.
+- Require a bearer-shaped key equal to the key in the owning profile's in-memory
+  external secret-source snapshot. Do not hydrate, refresh, or fall back. A key
+  in the process environment or an API-key command in the scope is a conflict.
+- Require a nonblank `JEV_KIT_BASE_URL` in the scope, even for the built-in direct
+  endpoint. Missing or ambiguous prerequisites report `config` before spawn.
+  The worker validates the selected HTTPS endpoint against the usual host policy
+  using only the scoped override, if any.
+- Launch the existing bounded worker with the selected key, a narrow platform
+  allowlist, and scoped engine settings. Do not put credentials in argv, request
+  JSON, receipts, or diagnostics. Do not pass a 1Password bootstrap token, an
+  API-key command, or unrelated credentials. A separately configured egress
+  pseudonymization (HMAC) command does not inherit the TypeSafe key.
+- Keep legacy behavior when the opt-in is unset. Preserve the host's normal
+  approval outcomes, deadlines, and receipt/egress policy.
+
+See the [Hermes configuration guide](../guides/hermes.md#profile-scoped-typesafe-credentials-opt-in)
+for the activation prerequisites and separate live check.
+
 ## 2. Shadow vs enforce semantics
 
 - Shadow: never changes host behavior; records `would_outcome`/`would_reason` (the
