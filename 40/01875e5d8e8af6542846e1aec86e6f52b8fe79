@@ -1,0 +1,93 @@
+src/jev_kit/hooks/hermes.py
+  s_ef7e6ed908d494::t_e1333e044ee66f 55
+  s_9260eac4a8eb13::t_9d25b77d655702 38
+  s_9260eac4a8eb13::t_82f98a0de92a1d 676,679
+  s_6081af1ca7002c::t_f25fb69b3dd77e 662-664
+  s_ef7e6ed908d494::t_73f509f052c76c 220
+  s_9260eac4a8eb13::t_84211e4a5c7591 595,597-599
+  s_ef7e6ed908d494::t_43b2c0b605a63f 39
+  s_ef7e6ed908d494::t_3f228302d3c2b5 582-594,600-606,613,624,626-627,631,637-648
+  s_9260eac4a8eb13::t_b02d44ecc44f9b 596
+  s_ef7e6ed908d494::t_bdfa10e14af63f 36
+  s_ef7e6ed908d494::t_f1f5d00a0e7f32 667,671-675,677-678,680-681,687
+  s_9260eac4a8eb13::t_56f444db6d437c 607-612,614-623,625,628-630,632-636
+tests/test_hermes_scoped_credentials.py
+  s_9260eac4a8eb13::t_e2d0f3f4020ed6 297,300-305,307-316,318-327
+  s_ef7e6ed908d494::t_390c9d6244bc74 354
+  s_6081af1ca7002c::t_ba2da376461a1a 171
+  s_ef7e6ed908d494::t_af8b2b92c0cb43 351
+  s_9260eac4a8eb13::t_e5b7a34ed450f2 292-295
+  s_9260eac4a8eb13::t_8ae8980288fd65 13-15,18,30-32,38-44,48-56,59-77,79-80,87-113
+  s_6081af1ca7002c::t_64343a0358e90c 5
+  s_ef7e6ed908d494::t_baedb3b518cd0f 1-4,7-9,11,16,20-22,25-29,33-37,45-47,57-58,78,81-86,114-121,127-136,138-140,142-151,153-162,296,298-299,306,317,328-333,335-341
+  s_34f781798ac712::t_859a68d9feff4e 23-24
+  s_34f781798ac712::t_9be8f0d7450dce 370-385
+  s_6081af1ca7002c::t_6899f5d20eff7a 12,19
+  s_6081af1ca7002c::t_d2ac808f5536ae 170
+  s_9260eac4a8eb13::t_9d671b28a9f3bc 122-126
+  s_ef7e6ed908d494::t_d8bde54e8f287a 6
+  s_6081af1ca7002c::t_756ea226c932b2 233,236-237
+  s_34f781798ac712::t_627f67e0b5374b 141
+  s_ef7e6ed908d494::t_130a2d31b5bc82 10
+  s_6081af1ca7002c::t_35cdfeca403b84 17
+  s_6081af1ca7002c::t_e49e2fb63b4bc6 163-169,172-232,234-235,238-291
+  s_ef7e6ed908d494::t_95e91410777ebc 137,152,334,342-350,352-353,355-369,386-394
+src/jev_kit/secrets.py
+  s_ef7e6ed908d494::t_98c6bf48f83403 23
+  s_ef7e6ed908d494::t_f7417612365a1b 41,43,45,48
+  s_9260eac4a8eb13::t_b1fde375dae953 42
+  s_34f781798ac712::t_3af84c4c8845fe 124-127
+  s_ef7e6ed908d494::t_8168d23817898c 44
+src/jev_kit/hooks/watchdog.py
+  s_ef7e6ed908d494::t_fad2608e897ffa 40
+  s_ef7e6ed908d494::t_d6a7b4d534d2e8 54-55,58
+  s_ef7e6ed908d494::t_f143e17b521d08 64
+  s_34f781798ac712::t_684ec54300d9c7 61-63
+docs/specs/jev-gate-plugin.md
+  s_9260eac4a8eb13::t_6e61c5abedc3b1 39-55
+  s_ef7e6ed908d494::t_f3e5a32c64cd0f 37-38,56-59
+docs/guides/hermes.md
+  s_9260eac4a8eb13::t_a8ab4f29beb50e 63-65,67-70,72-85
+  s_6081af1ca7002c::t_ebe0a183ed024a 66
+  s_ef7e6ed908d494::t_18223700313455 60-62,71,86-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "development:1.7.6",
+  "base_commit_sha": "4001875e5d8e8af6542846e1aec86e6f52b8fe79",
+  "prompts": {},
+  "sessions": {
+    "s_34f781798ac712": {
+      "agent_id": {
+        "tool": "hermes",
+        "id": "20261201_162527_d981d8",
+        "model": "unknown"
+      },
+      "human_author": "Phil Beyer <6152278+pjbeyer@users.noreply.github.com>"
+    },
+    "s_6081af1ca7002c": {
+      "agent_id": {
+        "tool": "hermes",
+        "id": "20261201_164700_a2b599",
+        "model": "unknown"
+      },
+      "human_author": "Phil Beyer <6152278+pjbeyer@users.noreply.github.com>"
+    },
+    "s_9260eac4a8eb13": {
+      "agent_id": {
+        "tool": "hermes",
+        "id": "20261201_163604_42b356",
+        "model": "unknown"
+      },
+      "human_author": "Phil Beyer <6152278+pjbeyer@users.noreply.github.com>"
+    },
+    "s_ef7e6ed908d494": {
+      "agent_id": {
+        "tool": "hermes",
+        "id": "20261201_160446_37e4d4",
+        "model": "unknown"
+      },
+      "human_author": "Phil Beyer <6152278+pjbeyer@users.noreply.github.com>"
+    }
+  }
+}
