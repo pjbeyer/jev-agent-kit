@@ -146,6 +146,46 @@ def _best_effort_log(message: str, *args: object) -> None:
         _logger.error(message, *args)
 
 
+# Receipt files older than this are archived (not deleted) by
+# archive_expired_receipts(). Chosen to stay above the weekly digest's
+# 14-day mtime window so archived evidence is never pulled out from under
+# an active read; see the watchdog's registry/staleness lookbacks (hours).
+RETENTION_DAYS = 21
+
+
+def archive_expired_receipts(directory: Path, *, now: datetime) -> int:
+    """Move finished receipt files older than RETENTION_DAYS to cold storage.
+
+    A receipt file is finished when its process has exited (its name embeds
+    the creating pid; the active writer keeps its file open and its mtime
+    fresh). Files move to ``directory.parent / "receipts-archive" / YYYYMM``
+    preserving their names, so the live directory stays bounded and the
+    audit trail stays complete. Returns the number of files archived.
+    """
+    moved = 0
+    cutoff = now.timestamp() - RETENTION_DAYS * 86400
+    archive_root = directory.parent / "receipts-archive"
+    with os.scandir(directory) as entries:
+        for entry in entries:
+            if not entry.name.endswith(".jsonl") or not entry.is_file():
+                continue
+            try:
+                if entry.stat().st_mtime > cutoff:
+                    continue
+                month = datetime.fromtimestamp(
+                    entry.stat().st_mtime, tz=UTC
+                ).strftime("%Y%m")
+                target = archive_root / month
+                target.mkdir(parents=True, exist_ok=True)
+                os.rename(entry.path, target / entry.name)
+                moved += 1
+            except OSError:
+                _best_effort_log(
+                    "receipt archive skipped for %s", entry.name
+                )
+    return moved
+
+
 def _dump_line(payload: dict[str, Any]) -> str:
     # allow_nan=False makes a stray NaN or Infinity raise ValueError here rather than
     # silently write invalid JSON; callers treat that the same as an OSError (write failed).
@@ -170,6 +210,14 @@ class ReceiptWriter:
             self.path = None
         else:
             self.path = base / f"{started}-{os.getpid()}.jsonl"
+            # Bounded evidence retention: archive finished receipt files older
+            # than RETENTION_DAYS into a dated cold directory instead of
+            # deleting them (they are audit evidence). The active file is
+            # never touched, and the watchdog's 6-hour registry lookback plus
+            # the digest's 14-day window stay covered. Failures are best
+            # effort: a retention problem must never block a receipt write.
+            with contextlib.suppress(Exception):
+                archive_expired_receipts(base, now=datetime.now(UTC))
         self._lock = threading.Lock()
 
     def _open(self) -> TextIO:

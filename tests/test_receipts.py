@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -385,3 +387,65 @@ def test_empty_posix_home_is_not_the_root_directory(
 
     with pytest.raises(receipts.ReceiptLocationError):
         receipts.receipts_dir()
+
+
+# --- retention: archive (never delete) finished receipts ---------------------
+
+
+def _touch(path: Path, age_days: float) -> None:
+    stamp = time.time() - age_days * 86400
+    os.utime(path, (stamp, stamp))
+
+
+def test_archive_moves_only_expired_files(tmp_path: Path) -> None:
+    base = tmp_path / "receipts"
+    base.mkdir()
+    expired = base / "20260101T000000Z-111.jsonl"
+    recent = base / "20261201T000000Z-222.jsonl"
+    not_receipt = base / "notes.txt"
+    for f in (expired, recent, not_receipt):
+        f.write_text("{}\n", encoding="utf-8")
+    _touch(expired, age_days=receipts.RETENTION_DAYS + 2)
+    _touch(recent, age_days=receipts.RETENTION_DAYS - 2)
+
+    moved = receipts.archive_expired_receipts(base, now=datetime.now(UTC))
+
+    assert moved == 1
+    assert expired.exists() is False
+    assert recent.exists() is True
+    assert not_receipt.exists() is True
+    archived = list((base.parent / "receipts-archive").rglob("*.jsonl"))
+    assert [p.name for p in archived] == ["20260101T000000Z-111.jsonl"]
+
+
+def test_writer_construction_archives_expired_receipts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("JEV_KIT_RECEIPTS_DIR", str(tmp_path / "receipts"))
+    base = tmp_path / "receipts"
+    base.mkdir(parents=True)
+    expired = base / "20260101T000000Z-333.jsonl"
+    expired.write_text("{}\n", encoding="utf-8")
+    _touch(expired, age_days=receipts.RETENTION_DAYS + 2)
+
+    writer = ReceiptWriter()
+
+    assert writer.path is not None
+    assert expired.exists() is False
+    archived = (base.parent / "receipts-archive").rglob(expired.name)
+    assert list(archived) != []
+    assert writer.write_call([{"call_id": "c1", "route": "ask"}]) is True
+
+
+def test_retention_never_blocks_a_receipt_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(directory: Path, *, now: datetime) -> int:
+        raise OSError("archive failed")
+
+    monkeypatch.setenv("JEV_KIT_RECEIPTS_DIR", str(tmp_path))
+    monkeypatch.setattr(receipts, "archive_expired_receipts", boom)
+    writer = ReceiptWriter()
+
+    assert writer.path is not None
+    assert writer.write_call([{"call_id": "c2", "route": "no_advice"}]) is True
