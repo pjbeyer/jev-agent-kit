@@ -1,0 +1,16 @@
+src/jev_kit/receipts.py
+  h_c5be3b3dad7ca8 149-188,213-220
+tests/test_receipts.py
+  h_c5be3b3dad7ca8 13-14,390-451
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "development:1.7.6",
+  "base_commit_sha": "2b0f03e48768cc5883b979b18a7d15a4641a941e",
+  "prompts": {},
+  "humans": {
+    "h_c5be3b3dad7ca8": {
+      "author": "Phil Beyer <6152278+pjbeyer@users.noreply.github.com>"
+    }
+  }
+}
